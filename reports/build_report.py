@@ -207,8 +207,9 @@ def build_report():
         p("1. Goal and summary", "heading"),
         p(
             "This project converts the supplied 2D Worm's Garden maze into a playable 3D scene. "
-            "It preserves the generated maze, four collectible apples, nine water hazards, moving "
-            "bird enemies, jumping, score, and level progression. The 3D part is a deliberately "
+            "It preserves the maze game rules, four collectible apples, nine water hazards, moving "
+            "bird enemies, jumping, score, and level progression, while replacing the controllable "
+            "worm with an articulated person. Each new level generates a different maze. The 3D part is a deliberately "
             "small software renderer: the source code exposes the geometry, coordinate transforms, "
             "projection, triangle clipping, lighting, texture sampling, and Z-buffer rather than "
             "delegating them to a game engine.",
@@ -225,7 +226,7 @@ def build_report():
             "The game uses a right-handed world with X east, Y up, and Z south. The maze is stored "
             "as the original row/column grid: column c maps to X and row r maps to Z. A cell center "
             "is placed at (c + 0.5, 0, r + 0.5), with each cell equal to one world unit. The floor "
-            "lies on the XZ plane. Wall height is 0.72 units, wall thickness 0.16, and the worm's "
+            "lies on the XZ plane. Wall height is 0.72 units, wall thickness 0.16, and the player's "
             "collision radius is 0.22.",
         ),
         CoordinateDiagram(),
@@ -249,7 +250,7 @@ def build_report():
         p(
             "Walls and markers are triangle meshes made from six quads. Each quad stores four "
             "vertices and is split into two triangles; UV coordinates are assigned to the face. "
-            "Low-polygon UV spheres represent the worm, apples, birds, and particles. Reusing the "
+            "Low-polygon UV spheres represent the person's head and face, apples, birds, and particles. Reusing the "
             "same mesh with different transforms avoids rebuilding the sphere geometry for every "
             "object.",
         ),
@@ -320,25 +321,33 @@ def build_report():
             "and birds select connected open neighbors and move between cell centers.",
         ),
         p(
+            "The controllable character is an articulated person: low-polygon boxes form the "
+            "torso, shirt, arms, legs, and shoes; spheres form the head, hands, and eyes. The "
+            "limbs swing in opposition while walking and the face turns with the movement direction. "
             "Jump height is stored in world space as h(t)=0.95*sin(pi*t/0.48) for 0 <= t <= 0.48 s, with "
-            "a 0.65 s cooldown. Water resets the worm while h<0.5. Birds are placed at about "
+            "a 0.65 s cooldown. Water resets the person while h<0.5. Birds are placed at about "
             "0.77 units; contact is avoided when h>=0.68. These explicit thresholds replace the "
             "source game's screen-space jump and define height-aware collision behavior.",
         ),
         p(
             "Apples bob over their cell and disappear on collection. Birds flap, and collection or "
-            "hazards spawn short-lived 3D particles. The HUD is drawn on top after the software "
+            "hazards spawn short-lived 3D particles. The default camera shows the entire maze from "
+            "above. F switches to a closer overhead view centered on the person; switching back "
+            "and pressing F again recenters the close view at the person's new location. The "
+            "camera stays fixed between recenterings so its maze depth cache remains responsive. "
+            "The renderer uses bilinear texture filtering and a stable 30 FPS cap to reduce "
+            "texture shimmer and uneven motion. The HUD is drawn on top after the software "
             "framebuffer. Collecting all four apples and reaching the east exit starts a new maze, "
             "increases the bird count up to eight, and adds a level bonus.",
         ),
         image(SCREENSHOTS / "detail.png", 430, 300),
-        p("Figure 3. Worm, birds, textured walls, and water from a focused camera view.", "caption"),
+        p("Figure 3. Articulated person, birds, textured walls, and water from a focused overhead view.", "caption"),
         PageBreak(),
         p("6. Independent extensions", "heading"),
         p("Extension A — depth-based distance fog (graphics)", "subheading"),
         p(
             "After the depth test, each visible pixel blends toward the sky color by "
-            "f=clamp((z-12)/32, 0, 0.72). This is a per-fragment image-processing effect: far "
+            "f=clamp((z-28)/55, 0, 0.58). This is a per-fragment image-processing effect: far "
             "surfaces lose contrast while nearby texture remains clearer. G enables/disables it. "
             "The paired captures use the same fixed maze seed and camera.",
         ),
@@ -354,7 +363,7 @@ def build_report():
         p("Extension B — live minimap (gameplay/UI)", "subheading"),
         p(
             "The minimap is an independent top-down HUD view, not part of the 3D renderer. It plots "
-            "the worm, finish, remaining apples, water cells, and moving birds in maze-cell "
+            "the person, finish, remaining apples, water cells, and moving birds in maze-cell "
             "coordinates. M toggles it. It makes the large generated maze easier to navigate and "
             "provides a second way to verify that collected objects and moving enemies update.",
         ),
@@ -375,7 +384,7 @@ def build_report():
         PageBreak(),
         p("7. Tests, performance, and limitations", "heading"),
         p(
-            "The automated suite contains eleven focused tests: Y rotation, perspective/orthographic "
+            "The automated suite contains thirteen focused tests: Y rotation, perspective/orthographic "
             "center projection, near-plane rejection and clipping, Z-buffer occlusion, maze "
             "connectivity and reciprocal walls, open start/finish, wall collision, collectible/"
             "hazard placement, and rendering at two framebuffer aspect ratios. The final run "
@@ -385,8 +394,8 @@ def build_report():
         Table(
             [
                 ["Framebuffer", "Cold render + cache build", "Steady mean", "Steady median"],
-                ["360 x 260", "327.89 ms", "28.01 ms", "27.96 ms"],
-                ["480 x 345", "334.27 ms", "27.67 ms", "27.32 ms"],
+                ["360 x 260", "385.41 ms", "30.60 ms", "30.62 ms"],
+                ["480 x 345", "379.59 ms", "29.59 ms", "28.93 ms"],
             ],
             colWidths=[92, 152, 108, 108],
             style=TableStyle([
@@ -401,8 +410,10 @@ def build_report():
         Spacer(1, 7),
         p(
             "The stationary-camera cache renders the maze once and reuses its color/depth buffers "
-            "for moving objects. In this run the cold render took about 0.33 s; the 12-frame "
-            "steady means were about 28 ms (roughly 36 frames/s). The two tested sizes had similar "
+            "for moving objects. In this run the cold render took about 0.38 s; the 12-frame "
+            "steady means were about 30 ms (roughly 33 frames/s), depending on framebuffer size "
+            "and system load. Gameplay is capped at 30 FPS for steadier pacing. "
+            "The two tested sizes had similar "
             "steady timing because per-triangle Python overhead is significant. Changing the view "
             "or projection invalidates the static cache and produces a noticeable one-frame pause; "
             "this is the main performance limitation of the pure-Python implementation.",

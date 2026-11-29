@@ -49,6 +49,14 @@ def rotation_y(angle: float) -> np.ndarray:
     )
 
 
+def rotation_z(angle: float) -> np.ndarray:
+    c, s = math.cos(angle), math.sin(angle)
+    return np.array(
+        [[c, -s, 0, 0], [s, c, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]],
+        dtype=np.float64,
+    )
+
+
 def translation_matrix(position: np.ndarray) -> np.ndarray:
     matrix = np.eye(4, dtype=np.float64)
     matrix[:3, 3] = position
@@ -172,9 +180,15 @@ class Instance:
     position: np.ndarray
     scale: np.ndarray
     angle: float = 0.0
+    angle_z: float = 0.0
 
     def model_matrix(self) -> np.ndarray:
-        return translation_matrix(self.position) @ rotation_y(self.angle) @ scale_matrix(self.scale)
+        return (
+            translation_matrix(self.position)
+            @ rotation_y(self.angle)
+            @ rotation_z(self.angle_z)
+            @ scale_matrix(self.scale)
+        )
 
 
 class MeshBuilder:
@@ -429,11 +443,26 @@ class SoftwareRenderer:
                 ) / inverse_z[..., None]
             else:
                 uv = a[..., None] * uvs[0] + b[..., None] * uvs[1] + c[..., None] * uvs[2]
-            tx = (np.mod(uv[..., 0], 1.0) * (texture.shape[1] - 1)).astype(int)
-            ty = (np.mod(uv[..., 1], 1.0) * (texture.shape[0] - 1)).astype(int)
-            pixels = texture[ty, tx].astype(np.float64) * (color / 180.0)
+            tex_x = np.mod(uv[..., 0], 1.0) * texture.shape[1]
+            tex_y = np.mod(uv[..., 1], 1.0) * texture.shape[0]
+            tex_x0 = np.floor(tex_x).astype(int)
+            tex_y0 = np.floor(tex_y).astype(int)
+            blend_x, blend_y = tex_x - tex_x0, tex_y - tex_y0
+            tex_x1 = (tex_x0 + 1) % texture.shape[1]
+            tex_y1 = (tex_y0 + 1) % texture.shape[0]
+            top = (
+                texture[tex_y0, tex_x0] * (1.0 - blend_x[..., None])
+                + texture[tex_y0, tex_x1] * blend_x[..., None]
+            )
+            bottom = (
+                texture[tex_y1, tex_x0] * (1.0 - blend_x[..., None])
+                + texture[tex_y1, tex_x1] * blend_x[..., None]
+            )
+            pixels = (
+                top * (1.0 - blend_y[..., None]) + bottom * blend_y[..., None]
+            ).astype(np.float64) * (color / 180.0)
         if self.fog_enabled:
-            fog = np.clip((z - 12.0) / 32.0, 0.0, 0.72)
+            fog = np.clip((z - 28.0) / 55.0, 0.0, 0.58)
             pixels = pixels * (1.0 - fog[..., None]) + np.array(
                 [105, 161, 181]
             ) * fog[..., None]
@@ -466,7 +495,10 @@ class GardenGame:
         self.camera_angle = 0.34
         self.camera_distance = 23.0
         self.focus_camera = False
-        self.camera_focus = np.array([COLS / 2, 0.0, ROWS / 2])
+        self.camera_focus = self.position.copy()
+        self.player_angle = 0.0
+        self.walk_phase = 0.0
+        self.is_walking = False
         self.minimap_enabled = True
         self.maze_instances: list[Instance] = []
         garden_texture = np.asarray(make_texture(), dtype=np.uint8)
@@ -477,7 +509,14 @@ class GardenGame:
             {"garden": garden_texture, "stone": stone_texture}
         )
         self.renderer.fog_enabled = True
-        self.player_mesh = sphere_mesh((96, 220, 91), 7, 5)
+        self.person_torso_mesh = box_mesh((53, 144, 177))
+        self.person_shirt_mesh = box_mesh((234, 176, 75))
+        self.person_arm_mesh = box_mesh((45, 122, 160))
+        self.person_leg_mesh = box_mesh((55, 66, 104))
+        self.person_shoe_mesh = box_mesh((67, 45, 37))
+        self.person_hair_mesh = box_mesh((75, 48, 34))
+        self.person_skin_mesh = sphere_mesh((226, 174, 133), 6, 4)
+        self.person_eye_mesh = sphere_mesh((35, 38, 40), 5, 3)
         self.apple_mesh = sphere_mesh((237, 68, 51), 6, 4)
         self.bird_mesh = sphere_mesh((39, 43, 53), 6, 4)
         self.gold_mesh = sphere_mesh((250, 190, 48), 7, 5)
@@ -595,8 +634,10 @@ class GardenGame:
         )
         direction = np.array([dx, 0.0, dz], dtype=np.float64)
         length = np.linalg.norm(direction)
+        previous_position = self.position.copy()
         if length:
             direction /= length
+            self.player_angle = math.atan2(direction[0], direction[2])
             delta = direction * PLAYER_SPEED * dt
             next_x = self.position[0] + delta[0]
             if (
@@ -610,6 +651,11 @@ class GardenGame:
                 and not self._wall_collision(self.position[0], next_z)
             ):
                 self.position[2] = next_z
+        self.is_walking = np.linalg.norm(
+            self.position[[0, 2]] - previous_position[[0, 2]]
+        ) > 1e-6
+        if self.is_walking:
+            self.walk_phase += dt * 10
 
         for enemy in self.enemies:
             target = cell_center(enemy["target"])
@@ -663,7 +709,6 @@ class GardenGame:
             self.score += 250
             self.last_level_at = time.perf_counter()
             self._start_level()
-
     def _burst(self, position: np.ndarray, color: tuple[int, int, int]) -> None:
         for _ in range(16):
             angle = self.rng.random() * math.tau
@@ -708,11 +753,82 @@ class GardenGame:
             scene.append(Instance(self.marker_mesh, center + np.array([0, 0.26, 0]),
                                   np.array([0.045, 0.14, 0.045])))
         jump = self._jump_height()
-        for index in range(4):
-            offset = np.array([-0.23 + index * 0.15, 0.18 + jump, 0])
-            segment_position = self.position + offset
-            segment_scale = np.array([0.27 if index < 3 else 0.31] * 3)
-            scene.append(Instance(self.player_mesh, segment_position, segment_scale))
+        stride = math.sin(self.walk_phase) * 0.48 if self.is_walking else 0.0
+        bob = math.sin(self.walk_phase * 2.0) * 0.018 if self.is_walking else 0.0
+
+        def person_offset(local: tuple[float, float, float]) -> np.ndarray:
+            x, y, z = local
+            cosine, sine = math.cos(self.player_angle), math.sin(self.player_angle)
+            return self.position + np.array(
+                [cosine * x + sine * z, y + jump, -sine * x + cosine * z]
+            )
+
+        yaw = self.player_angle
+        scene.append(
+            Instance(self.person_torso_mesh, person_offset((0, 0.55 + bob, 0)),
+                     np.array([0.32, 0.42, 0.22]), yaw)
+        )
+        scene.append(
+            Instance(self.person_shirt_mesh, person_offset((0, 0.64 + bob, 0.115)),
+                     np.array([0.26, 0.075, 0.025]), yaw)
+        )
+        scene.append(
+            Instance(self.person_skin_mesh, person_offset((0, 0.87 + bob, 0)),
+                     np.array([0.16, 0.17, 0.15]), yaw)
+        )
+        scene.append(
+            Instance(self.person_hair_mesh, person_offset((0, 0.99 + bob, -0.005)),
+                     np.array([0.22, 0.055, 0.19]), yaw)
+        )
+        for side in (-1, 1):
+            arm_swing = -side * stride * 0.55
+            scene.append(
+                Instance(
+                    self.person_arm_mesh,
+                    person_offset((side * (0.22 + abs(arm_swing) * 0.10),
+                                   0.53 + bob, 0)),
+                    np.array([0.105, 0.34, 0.12]),
+                    yaw,
+                    arm_swing,
+                )
+            )
+            scene.append(
+                Instance(
+                    self.person_skin_mesh,
+                    person_offset((side * (0.23 + abs(arm_swing) * 0.12),
+                                   0.34 + bob, 0.01)),
+                    np.array([0.085, 0.09, 0.085]),
+                    yaw,
+                )
+            )
+            leg_swing = side * stride * 0.55
+            scene.append(
+                Instance(
+                    self.person_leg_mesh,
+                    person_offset((side * 0.085, 0.22 + bob, leg_swing * 0.055)),
+                    np.array([0.125, 0.36, 0.14]),
+                    yaw,
+                    leg_swing,
+                )
+            )
+            scene.append(
+                Instance(
+                    self.person_shoe_mesh,
+                    person_offset((side * 0.09, 0.055 + bob, 0.065 + leg_swing * 0.10)),
+                    np.array([0.15, 0.095, 0.23]),
+                    yaw,
+                    leg_swing,
+                )
+            )
+        for side in (-1, 1):
+            scene.append(
+                Instance(
+                    self.person_eye_mesh,
+                    person_offset((side * 0.047, 0.89 + bob, 0.133)),
+                    np.array([0.028, 0.028, 0.025]),
+                    yaw,
+                )
+            )
         for enemy in self.enemies:
             bob = 0.77 + math.sin(enemy["phase"]) * 0.045
             scene.append(Instance(self.bird_mesh, enemy["position"] + np.array([0, bob, 0]),
@@ -739,11 +855,11 @@ class GardenGame:
 
     def _camera(self) -> tuple[np.ndarray, np.ndarray]:
         if self.focus_camera:
-            target = self.camera_focus
-            distance, height = 8.5, 6.6
+            target = self.camera_focus + np.array([0.0, 0.28, 0.0])
+            distance, height = 4.3, 10.0
         else:
             target = np.array([COLS / 2, 0, ROWS / 2], dtype=np.float64)
-            distance, height = self.camera_distance, 12.5
+            distance, height = self.camera_distance, 28.0
         eye = target + np.array(
             [math.sin(self.camera_angle) * distance, height,
              -math.cos(self.camera_angle) * distance]
@@ -810,7 +926,7 @@ class GardenGame:
         )
         screen.blit(details, (17, 43))
         controls = small.render(
-            "WASD/Arrows move  Space jump  P projection  Q/E orbit  F focus worm  G fog  M map  Esc quit",
+            "WASD/Arrows move  Space jump  P projection  Q/E orbit  F focus/overview  G fog  M map  Esc quit",
             True, (226, 225, 209)
         )
         screen.blit(controls, (15, height - 27))
@@ -861,7 +977,7 @@ class GardenGame:
                 self.focus_camera = not self.focus_camera
                 if self.focus_camera:
                     self.camera_focus = self.position.copy()
-                    self.camera_angle = -math.pi / 2
+                    self.camera_angle = math.pi
             elif event.key == pygame.K_q:
                 self.camera_angle -= 0.16
             elif event.key == pygame.K_e:
@@ -898,7 +1014,7 @@ def run() -> None:
     game.focus_camera = args.focus_camera
     if args.focus_camera:
         game.camera_focus = game.position.copy()
-        game.camera_angle = -math.pi / 2
+        game.camera_angle = math.pi
 
     if args.benchmark:
         for render_size in ((360, 260), (480, 345)):
@@ -920,7 +1036,7 @@ def run() -> None:
 
     running, frames = True, 0
     while running:
-        dt = min(clock.tick(60) / 1000.0, 0.05)
+        dt = min(clock.tick(30) / 1000.0, 0.05)
         for event in pygame.event.get():
             running = game.handle_event(event) and running
             if event.type == pygame.VIDEORESIZE:

@@ -2,7 +2,9 @@
 
 A small, playable 3D conversion of the supplied 2D maze game. The game keeps the
 backtracking maze, four apples, nine water hazards, pursuing birds, scoring,
-jumping, and level progression. Geometry, camera transforms, clipping,
+jumping, and level progression. The controllable character is now a small
+animated person rather than a segmented worm; a fresh maze is generated at
+every level. Geometry, camera transforms, clipping,
 projection, lighting, triangle rasterization, and depth testing are implemented
 in Python/NumPy; Pygame is only used for the window, input, timing, and HUD.
 Pillow creates the grass and stone textures at startup.
@@ -77,7 +79,7 @@ py worms_garden_3d.py --seed 23 --no-minimap --screenshot screenshots/minimap_of
 | P | Switch perspective/orthographic projection |
 | Q / E | Orbit the camera |
 | Mouse wheel | Zoom the overview camera |
-| F | Focus camera on the worm's current position |
+| F | Switch between the full overhead view and a closer overhead view of the person |
 | G | Toggle distance fog (graphics extension) |
 | M | Toggle the maze minimap (gameplay/UI extension) |
 | Esc | Quit |
@@ -91,13 +93,24 @@ or avoid a bird. Once the HUD says all four apples are collected, travel to the
 gold exit at the far end of the maze to start the next level. Birds and maze
 layouts change between levels.
 
+The overhead view is designed to show the whole maze. Press **F**
+for a closer, higher camera view centered on the person. To center that closer
+view somewhere else, toggle **F** back to the full view and press **F** again.
+This keeps the software renderer responsive instead of rebuilding the entire
+maze every frame while the camera follows the character.
+
+The view uses filtered texture sampling and a steady 30-frame-per-second cap
+to reduce flicker and uneven movement. Each new level builds another maze from
+the random generator; `--seed 23` makes the sequence reproducible for testing,
+but later levels in that sequence still get new layouts.
+
 You can change the view while playing: press **P** to switch projection, **Q**
 or **E** to orbit, and use the mouse wheel to zoom. **G** toggles distance fog;
 **M** hides or shows the minimap. The top HUD shows your level, apple count,
 score, view settings, and renderer time.
 
 Birds fly above the floor; jumping high enough avoids them. Water resets the
-worm unless it is high in a jump. Collect all four apples, then reach the gold
+person unless they are high in a jump. Collect all four apples, then reach the gold
 exit to start the next maze. A collision with a hazard costs score/time rather
 than ending the run.
 
@@ -125,7 +138,7 @@ than ending the run.
 - `GardenGame._update()` handles movement, wall collision, jumping, enemy
   navigation, apple/hazard collision, particles, and level transitions.
   `_static_scene()` holds the maze and floor; `_dynamic_scene()` builds the
-  moving worm, apples, birds, and particles. A stationary camera caches the
+  animated person, apples, birds, and particles. A stationary camera caches the
   static color/depth buffers, so moving objects do not require re-rendering the
   maze every frame.
 - `GardenGame._draw_hud()` draws readable Pygame text after the 3D framebuffer.
@@ -135,7 +148,7 @@ than ending the run.
 
 | Handbook requirement | Where to see it |
 |---|---|
-| 3D ground, walls, worm, apples, birds, water, start/finish | `GardenGame._static_scene()` and `_dynamic_scene()` |
+| 3D ground, walls, person, apples, birds, water, start/finish | `GardenGame._static_scene()` and `_dynamic_scene()` |
 | Movable camera; perspective and orthographic modes | `GardenGame._camera()`, P and Q/E/F/wheel controls |
 | Correct triangle occlusion | `SoftwareRenderer._rasterize()` depth comparison; unit test |
 | Ambient + diffuse light and Pillow textures | `SoftwareRenderer.render()`, `make_texture()` |

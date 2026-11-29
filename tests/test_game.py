@@ -77,6 +77,13 @@ class GraphicsMathTests(unittest.TestCase):
 
 
 class MazeAndGameplayTests(unittest.TestCase):
+    @staticmethod
+    def maze_signature(maze):
+        return tuple(
+            tuple(tuple(cell["walls"][direction] for direction in DIRECTIONS) for cell in row)
+            for row in maze
+        )
+
     def test_maze_is_connected_and_wall_flags_are_reciprocal(self):
         maze = generate_maze(random.Random(27))
         visited = {START_CELL}
@@ -108,6 +115,24 @@ class MazeAndGameplayTests(unittest.TestCase):
         self.assertEqual(len(game.apples), 4)
         self.assertEqual(len(game.holes), 9)
         self.assertTrue(game.apples.isdisjoint(game.holes))
+
+    def test_next_level_generates_a_different_maze(self):
+        game = GardenGame(seed=14)
+        first_maze = self.maze_signature(game.maze)
+        game.apples.clear()
+        game.position = cell_center(FINISH_CELL)
+        game._update(0.01, KeyState())
+        self.assertEqual(game.level, 2)
+        self.assertNotEqual(first_maze, self.maze_signature(game.maze))
+
+    def test_focus_camera_is_above_the_person_and_tracks_no_side_view(self):
+        game = GardenGame(seed=12)
+        game.focus_camera = True
+        game.camera_focus = game.position.copy()
+        eye, target = game._camera()
+        offset = eye - target
+        self.assertGreater(offset[1], np.linalg.norm(offset[[0, 2]]))
+        self.assertTrue(any(i.mesh is game.person_torso_mesh for i in game._dynamic_scene(0)))
 
     def test_framebuffer_resizes_without_changing_scene_rules(self):
         game = GardenGame(seed=11)
