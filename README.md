@@ -12,12 +12,39 @@ Pillow creates the grass and stone textures at startup.
 Tested with Python 3.13.15, Pygame 2.6.1, NumPy 2.5.3, and Pillow 12.3.0.
 Python 3.10 or later is recommended.
 
+### Easiest way on Windows
+
+1. Download the repository as a ZIP from GitHub and extract it, or open the
+   `GraphicsAssignment` folder you already downloaded.
+2. Open that folder. It is the folder containing `Run Game.bat` and
+   `worms_garden_3d.py` (not the parent course folder).
+3. Double-click **Run Game.bat**. On the first run, it checks for Python and
+   the game libraries. If those libraries are missing, it creates a private
+   `.venv` folder and installs them. This can take a few minutes and requires
+   an internet connection. Leave the black terminal window open while you play.
+4. The game opens in a separate window. Press **Esc** when you are finished.
+
+The launcher is also useful if something goes wrong: it leaves the terminal
+open after an error so you can read or copy the actual message.
+
+### Manual setup
+
+If you prefer the terminal, open PowerShell **in the `GraphicsAssignment`
+folder** (File Explorer: open the folder, click the address bar, type `powershell`,
+and press Enter), then run:
+
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 py -m pip install -r requirements.txt
 py worms_garden_3d.py
 ```
+
+If PowerShell says it cannot find `py`, install Python 3.10 or later from
+[python.org](https://www.python.org/downloads/), enable **Add python.exe to
+PATH**, close PowerShell, and try again. If it says `No module named pygame`,
+make sure the virtual environment is activated (the prompt starts with
+`(.venv)`) and run `py -m pip install -r requirements.txt`.
 
 Run the numerical and game-rule tests:
 
@@ -54,6 +81,20 @@ py worms_garden_3d.py --seed 23 --no-minimap --screenshot screenshots/minimap_of
 | G | Toggle distance fog (graphics extension) |
 | M | Toggle the maze minimap (gameplay/UI extension) |
 | Esc | Quit |
+
+### First time playing
+
+Use **W/A/S/D** to leave the green entrance and travel the corridors. Arrow
+keys work too. Turn by changing direction at an opening; walls block movement.
+Collect the four red apples. Jump with **Space** to clear a blue water hazard
+or avoid a bird. Once the HUD says all four apples are collected, travel to the
+gold exit at the far end of the maze to start the next level. Birds and maze
+layouts change between levels.
+
+You can change the view while playing: press **P** to switch projection, **Q**
+or **E** to orbit, and use the mouse wheel to zoom. **G** toggles distance fog;
+**M** hides or shows the minimap. The top HUD shows your level, apple count,
+score, view settings, and renderer time.
 
 Birds fly above the floor; jumping high enough avoids them. Water resets the
 worm unless it is high in a jump. Collect all four apples, then reach the gold
