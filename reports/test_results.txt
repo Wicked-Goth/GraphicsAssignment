@@ -1,0 +1,18 @@
+pygame 2.6.1 (SDL 2.28.4, Python 3.13.15)
+Hello from the pygame community. https://www.pygame.org/contribute.html
+test_near_clipper_keeps_visible_portion_of_crossing_triangle (test_game.GraphicsMathTests.test_near_clipper_keeps_visible_portion_of_crossing_triangle) ... ok
+test_point_behind_near_plane_is_not_projected (test_game.GraphicsMathTests.test_point_behind_near_plane_is_not_projected) ... ok
+test_projection_centers_forward_point_for_both_viewports (test_game.GraphicsMathTests.test_projection_centers_forward_point_for_both_viewports) ... ok
+test_y_rotation_preserves_length_and_rotates_x_into_negative_z (test_game.GraphicsMathTests.test_y_rotation_preserves_length_and_rotates_x_into_negative_z) ... ok
+test_z_buffer_keeps_nearer_triangle_visible (test_game.GraphicsMathTests.test_z_buffer_keeps_nearer_triangle_visible) ... ok
+test_collecting_apple_scores_and_reaching_unlocked_exit_advances_level (test_game.MazeAndGameplayTests.test_collecting_apple_scores_and_reaching_unlocked_exit_advances_level) ... ok
+test_every_level_has_required_collectibles_and_hazards (test_game.MazeAndGameplayTests.test_every_level_has_required_collectibles_and_hazards) ... ok
+test_framebuffer_resizes_without_changing_scene_rules (test_game.MazeAndGameplayTests.test_framebuffer_resizes_without_changing_scene_rules) ... ok
+test_jump_clears_water_but_grounded_contact_resets_to_start (test_game.MazeAndGameplayTests.test_jump_clears_water_but_grounded_contact_resets_to_start) ... ok
+test_maze_is_connected_and_wall_flags_are_reciprocal (test_game.MazeAndGameplayTests.test_maze_is_connected_and_wall_flags_are_reciprocal) ... ok
+test_wall_collision_blocks_solid_edge_but_not_start_corridor (test_game.MazeAndGameplayTests.test_wall_collision_blocks_solid_edge_but_not_start_corridor) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.803s
+
+OK
