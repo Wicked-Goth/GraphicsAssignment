@@ -82,7 +82,7 @@ py worms_garden_3d.py --seed 23 --no-minimap --screenshot screenshots/minimap_of
 | F | Switch between the full overhead view and a closer overhead view of the person |
 | G | Toggle distance fog (graphics extension) |
 | M | Toggle the maze minimap (gameplay/UI extension) |
-| Esc | Quit |
+| Esc | Open/close the pause menu |
 
 ### First time playing
 
@@ -106,8 +106,10 @@ but later levels in that sequence still get new layouts.
 
 You can change the view while playing: press **P** to switch projection, **Q**
 or **E** to orbit, and use the mouse wheel to zoom. **G** toggles distance fog;
-**M** hides or shows the minimap. The top HUD shows your level, apple count,
-score, view settings, and renderer time.
+**M** hides or shows the minimap. Press **Esc** or click **Menu** to pause and
+view the controls. Choose **Resume** to continue or **Exit Game** to close the
+game. The top HUD shows your level, apple count, score, view settings, and
+renderer time.
 
 Birds fly above the floor; jumping high enough avoids them. Water resets the
 person unless they are high in a jump. Collect all four apples, then reach the gold

@@ -500,6 +500,8 @@ class GardenGame:
         self.walk_phase = 0.0
         self.is_walking = False
         self.minimap_enabled = True
+        self.paused = False
+        self.screen_size = (1000, 720)
         self.maze_instances: list[Instance] = []
         garden_texture = np.asarray(make_texture(), dtype=np.uint8)
         stone_texture = np.asarray(
@@ -895,12 +897,15 @@ class GardenGame:
 
     def draw(self, screen: pygame.Surface, font: pygame.font.Font, small: pygame.font.Font) -> float:
         width, height = screen.get_size()
+        self.screen_size = (width, height)
         render_size = (max(320, min(720, int(width * 0.42))),
                        max(240, min(520, int(height * 0.42))))
         frame, render_ms = self.render_frame(render_size)
         surface = pygame.surfarray.make_surface(np.transpose(frame, (1, 0, 2)))
         screen.blit(pygame.transform.smoothscale(surface, (width, height)), (0, 0))
         self._draw_hud(screen, font, small, render_ms)
+        if self.paused:
+            self._draw_pause_menu(screen, font, small)
         return render_ms
 
     def _draw_hud(
@@ -908,30 +913,88 @@ class GardenGame:
         render_ms: float
     ) -> None:
         width, height = screen.get_size()
-        panel = pygame.Surface((width, 75), pygame.SRCALPHA)
-        panel.fill((11, 24, 28, 207))
+        panel = pygame.Surface((width, 88), pygame.SRCALPHA)
+        panel.fill((10, 23, 31, 225))
         screen.blit(panel, (0, 0))
+        pygame.draw.line(screen, (77, 208, 155), (0, 87), (width, 87), 2)
         elapsed = int(time.perf_counter() - self.last_level_at)
         mode = "PERSPECTIVE" if self.renderer.perspective else "ORTHOGRAPHIC"
         fog = "ON" if self.renderer.fog_enabled else "OFF"
-        title = font.render(
-            f"WORM'S GARDEN 3D   |   Level {self.level}   Apples {APPLE_COUNT-len(self.apples)}/{APPLE_COUNT}   Score {self.score}",
-            True, (241, 238, 204)
-        )
-        screen.blit(title, (15, 8))
+        title = font.render("WORM'S GARDEN", True, (242, 239, 211))
+        screen.blit(title, (18, 8))
+        stats = [
+            (f"LEVEL  {self.level}", (126, 222, 169)),
+            (f"APPLES  {APPLE_COUNT-len(self.apples)}/{APPLE_COUNT}", (255, 190, 96)),
+            (f"SCORE  {self.score}", (255, 225, 124)),
+        ]
+        x = title.get_width() + 42
+        for label, color in stats:
+            text = small.render(label, True, color)
+            rect = pygame.Rect(x, 12, text.get_width() + 20, 28)
+            pygame.draw.rect(screen, (28, 54, 57), rect, border_radius=8)
+            screen.blit(text, (rect.x + 10, rect.y + 6))
+            x = rect.right + 9
         details = small.render(
-            f"{mode}  |  Fog {fog} [G]  |  Minimap {'ON' if self.minimap_enabled else 'OFF'} [M]  "
-            f"|  {elapsed:02d}s  |  Renderer {render_ms:.1f} ms",
-            True, (170, 214, 188)
+            f"{mode}   ·   FOG {fog}   ·   MAP {'ON' if self.minimap_enabled else 'OFF'}   ·   {elapsed:02d}s   ·   {render_ms:.1f} ms",
+            True, (172, 210, 192)
         )
-        screen.blit(details, (17, 43))
-        controls = small.render(
-            "WASD/Arrows move  Space jump  P projection  Q/E orbit  F focus/overview  G fog  M map  Esc quit",
-            True, (226, 225, 209)
-        )
-        screen.blit(controls, (15, height - 27))
+        screen.blit(details, (19, 51))
+        pause_rect = self._pause_button_rect()
+        pygame.draw.rect(screen, (34, 73, 68), pause_rect, border_radius=8)
+        pygame.draw.rect(screen, (93, 192, 151), pause_rect, 1, border_radius=8)
+        pause_label = small.render("Ⅱ  MENU [Esc]", True, (238, 244, 222))
+        screen.blit(pause_label, pause_label.get_rect(center=pause_rect.center))
+        hint = small.render("WASD move  ·  SPACE jump  ·  ESC pause", True, (226, 233, 215))
+        screen.blit(hint, (16, height - 26))
         if self.minimap_enabled:
             self._draw_minimap(screen)
+
+    def _pause_button_rect(self) -> pygame.Rect:
+        width, _ = self.screen_size
+        return pygame.Rect(width - 153, 13, 135, 32)
+
+    def _draw_pause_menu(
+        self, screen: pygame.Surface, font: pygame.font.Font, small: pygame.font.Font
+    ) -> None:
+        width, height = screen.get_size()
+        shade = pygame.Surface((width, height), pygame.SRCALPHA)
+        shade.fill((5, 12, 19, 185))
+        screen.blit(shade, (0, 0))
+        panel = pygame.Rect(0, 0, min(490, width - 32), min(500, height - 32))
+        panel.center = (width // 2, height // 2)
+        pygame.draw.rect(screen, (19, 38, 42), panel, border_radius=20)
+        pygame.draw.rect(screen, (91, 190, 145), panel, 2, border_radius=20)
+        heading = font.render("PAUSED", True, (249, 235, 182))
+        screen.blit(heading, heading.get_rect(center=(panel.centerx, panel.y + 48)))
+        subtitle = small.render("Take a breather, adventurer.", True, (180, 214, 194))
+        screen.blit(subtitle, subtitle.get_rect(center=(panel.centerx, panel.y + 79)))
+
+        controls = [
+            ("MOVE", "W A S D  /  ARROW KEYS"),
+            ("JUMP", "SPACE"),
+            ("CAMERA", "Q / E ORBIT   ·   WHEEL ZOOM   ·   F FOCUS"),
+            ("VIEW", "P PROJECTION   ·   G FOG   ·   M MINIMAP"),
+        ]
+        row_y = panel.y + 111
+        for name, keys in controls:
+            label = small.render(name, True, (127, 220, 167))
+            value = small.render(keys, True, (234, 237, 218))
+            screen.blit(label, (panel.x + 35, row_y))
+            screen.blit(value, (panel.x + 135, row_y))
+            row_y += 30
+
+        button_w, button_h, gap = min(190, (panel.width - 76) // 2), 46, 16
+        buttons_y = panel.bottom - 78
+        self.resume_rect = pygame.Rect(panel.centerx - button_w - gap // 2, buttons_y, button_w, button_h)
+        self.exit_rect = pygame.Rect(panel.centerx + gap // 2, buttons_y, button_w, button_h)
+        for rect, label, fill, border in (
+            (self.resume_rect, "RESUME  [ESC]", (42, 116, 79), (111, 226, 157)),
+            (self.exit_rect, "EXIT GAME", (115, 55, 52), (223, 125, 102)),
+        ):
+            pygame.draw.rect(screen, fill, rect, border_radius=11)
+            pygame.draw.rect(screen, border, rect, 1, border_radius=11)
+            text = small.render(label, True, (250, 245, 224))
+            screen.blit(text, text.get_rect(center=rect.center))
 
     def _draw_minimap(self, screen: pygame.Surface) -> None:
         cell = 4
@@ -964,10 +1027,25 @@ class GardenGame:
                             origin[1] + FINISH_CELL[1] * cell + 2), 2)
 
     def handle_event(self, event: pygame.event.Event) -> bool:
+        if self.paused:
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    self.paused = False
+                return True
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if hasattr(self, "resume_rect") and self.resume_rect.collidepoint(event.pos):
+                    self.paused = False
+                elif hasattr(self, "exit_rect") and self.exit_rect.collidepoint(event.pos):
+                    return False
+            return True
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if self._pause_button_rect().collidepoint(event.pos):
+                self.paused = True
+                return True
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
-                return False
-            if event.key == pygame.K_p:
+                self.paused = True
+            elif event.key == pygame.K_p:
                 self.renderer.perspective = not self.renderer.perspective
             elif event.key == pygame.K_g:
                 self.renderer.fog_enabled = not self.renderer.fog_enabled
@@ -1041,7 +1119,8 @@ def run() -> None:
             running = game.handle_event(event) and running
             if event.type == pygame.VIDEORESIZE:
                 screen = pygame.display.set_mode(event.size, pygame.RESIZABLE)
-        game._update(dt, pygame.key.get_pressed())
+        if not game.paused:
+            game._update(dt, pygame.key.get_pressed())
         game.draw(screen, font, small)
         pygame.display.flip()
         frames += 1
