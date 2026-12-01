@@ -621,7 +621,7 @@ class GardenGame:
         return False
 
     def _jump_height(self) -> float:
-        if self.jump_elapsed >= 1.50:
+        if self.jump_elapsed >= 0.50:
             return 0.0
         return 0.95 * math.sin(math.pi * self.jump_elapsed / 0.48)
 
