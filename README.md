@@ -177,16 +177,3 @@ rules for disclosure and individual work before submitting.
 The report PDF is already included. To rebuild it from the evidence images,
 install ReportLab separately (`py -m pip install reportlab`) and run
 `py reports/build_report.py`; ReportLab is not needed to play the game.
-
-## Submission checklist
-
-- [x] Python game source and generated texture assets
-- [x] README with setup, exact run/test/benchmark commands, controls, versions
-- [x] 6–10 page technical report with diagrams, equations, test/performance
-  results, and extension explanation
-- [x] Screenshots showing gameplay, projection mode, and extension comparisons
-- [x] Small numerical/gameplay test suite
-- [ ] Record and add a 2–4 minute live demonstration using
-  [`reports/DEMO_RECORDING_GUIDE.md`](reports/DEMO_RECORDING_GUIDE.md)
-- [ ] Publish this folder to the student's GitHub repository named
-  `GraphicsAssignment`
